@@ -4,7 +4,7 @@
 //
 // Nothing imports it, so the bundle never includes it.
 import {
-  axisBytes, axisTop, bytes, compact, cpuName, daysUntil, dayUsage, despike, distro, duration, ewma, metered,
+  axisBytes, axisTop, baseOf, bytes, compact, cpuName, daysUntil, dayUsage, despike, distro, duration, ewma, metered,
   monthUsage, osName, pair, periodStart, quarters, timeTicks, uptime, virtName,
 } from "./format.ts"
 
@@ -177,6 +177,17 @@ eq(periodStart("不是日期"), "", "无法解析的起始日")
   eq(ewma([10, null, 30], [0, 60, 120], 60).map((v) => v === null ? null : Math.round(v)), [10, null, 27], "超时保持缺口，平均跨过它继续")
   eq(ewma([10, 30], [0, 60_000], 60), [10, 30], "离线一小时后从回来的值重新开始")
 }
+
+// A provider counting in thousands: the node's own traffic in its GB, a hub
+// without the field and any other value in 1024s.
+eq(baseOf({ traffic_base: 1000 }), 1000, "baseOf 1000")
+eq(baseOf({}), 1024, "baseOf 旧版 hub")
+eq(baseOf({ traffic_base: 7 }), 1024, "baseOf 别的值")
+eq(bytes(1e12, undefined, 1000), "1.00 TB", "bytes 千进制")
+eq(bytes(1e12), "931 GB", "bytes 默认仍是 1024 进制")
+eq(pair(5e11, 1e12, 1000), "500 GB / 1.00 TB", "pair 千进制跨单位")
+eq(pair(4e11, 8e11, 1000), "400.00 / 800.00 GB", "pair 千进制同单位")
+eq(compact(1.5e12, 1000), "1.5T", "compact 千进制")
 
 if (failed) {
   console.error(`\n${failed} 项不通过`)

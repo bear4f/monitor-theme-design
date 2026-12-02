@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAccess } from "@/lib/access"
 import type { Node } from "@/lib/api"
 import {
-  bytes, cpuName, CYCLES, daysUntil, dayUsage, FOREVER, money, monthUsage, osName, pair, percent, periodStart,
+  baseOf, bytes, cpuName, CYCLES, daysUntil, dayUsage, FOREVER, money, monthUsage, osName, pair, percent, periodStart,
   TRAFFIC_MODES, uptime, virtName,
 } from "@/lib/format"
 import { fetchHistory, latencyWindow } from "@/lib/history"
@@ -74,8 +74,10 @@ function Overview({ node }: { node: Node }) {
   const today = dayUsage(node)
   const limit = node.traffic_limit
   const since = periodStart(node.month_start)
-  const usage = (used: number, total: number) => `${pair(used, total)}（${percent(used, total).toFixed(1)}%）`
-  const flow = (rx: number, tx: number) => `↓ ${bytes(rx)} · ↑ ${bytes(tx)}`
+  const usage = (used: number, total: number, base?: number) => `${pair(used, total, base)}（${percent(used, total).toFixed(1)}%）`
+  // The node's own traffic in its provider's GB; memory and disk above stay 1024-based.
+  const base = baseOf(node)
+  const flow = (rx: number, tx: number) => `↓ ${bytes(rx, undefined, base)} · ↑ ${bytes(tx, undefined, base)}`
   const metering = [
     node.traffic_reset_day > 0 && `每月 ${node.traffic_reset_day} 日重置`,
     limit > 0 && (TRAFFIC_MODES[node.traffic_mode] ?? node.traffic_mode),
@@ -142,9 +144,9 @@ function Overview({ node }: { node: Node }) {
           )
         }
       >
-        <Line label="本期">{limit > 0 ? usage(used, limit) : `${bytes(used)} / ${FOREVER}`}</Line>
+        <Line label="本期">{limit > 0 ? usage(used, limit, base) : `${bytes(used, undefined, base)} / ${FOREVER}`}</Line>
         {limit > 0 && (
-          <PeriodMeter used={used} today={today} limit={limit} title={`本期已用 ${pair(used, limit)}，其中今日 ${bytes(today)}`} />
+          <PeriodMeter used={used} today={today} limit={limit} title={`本期已用 ${pair(used, limit, base)}，其中今日 ${bytes(today, undefined, base)}`} />
         )}
         <Line label="今日">{flow(node.day_rx, node.day_tx)}</Line>
         <Line label="累计">{flow(node.total_rx, node.total_tx)}</Line>

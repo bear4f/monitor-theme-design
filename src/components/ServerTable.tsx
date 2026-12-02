@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useAccess } from "@/lib/access"
 import type { Node } from "@/lib/api"
-import { bytes, compact, daysUntil, distro, duration, FOREVER, monthUsage, pair, percent } from "@/lib/format"
+import { baseOf, bytes, compact, daysUntil, distro, duration, FOREVER, monthUsage, pair, percent } from "@/lib/format"
 import { pickProbes, useGlance, useGlances } from "@/lib/glance"
 import { knownPing } from "@/lib/pings"
 import { cn } from "@/lib/utils"
@@ -118,6 +118,7 @@ function Row({ node, span, lines }: { node: Node; span: number; lines: string | 
   const [open, setOpen] = useState(false)
   const m = node.online ? node.metrics : null
   const traffic = monthUsage(node)
+  const base = baseOf(node)
   const toggle = () => setOpen((o) => !o)
   const glance = useGlance(node.id)
   const probes = useMemo(() => glance && pickProbes(glance, lines ?? ""), [glance, lines])
@@ -188,11 +189,11 @@ function Row({ node, span, lines }: { node: Node; span: number; lines: string | 
         <TableCell className={COL.bar}><Bar pct={m ? percent(m.disk_used, m.disk_total) : null} /></TableCell>
         <TableCell
           className={COL.traffic}
-          title={`本期已用 ${node.traffic_limit > 0 ? `${pair(traffic, node.traffic_limit)}（${((traffic / node.traffic_limit) * 100).toFixed(1)}%）` : `${bytes(traffic)} · 无流量配额`}`}
+          title={`本期已用 ${node.traffic_limit > 0 ? `${pair(traffic, node.traffic_limit, base)}（${((traffic / node.traffic_limit) * 100).toFixed(1)}%）` : `${bytes(traffic, undefined, base)} · 无流量配额`}`}
         >
           <Bar
             pct={node.traffic_limit > 0 ? percent(traffic, node.traffic_limit) : null}
-            label={`${compact(traffic)} / ${node.traffic_limit > 0 ? compact(node.traffic_limit) : FOREVER}`}
+            label={`${compact(traffic, base)} / ${node.traffic_limit > 0 ? compact(node.traffic_limit, base) : FOREVER}`}
           />
         </TableCell>
         </>}
