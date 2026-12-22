@@ -57,6 +57,17 @@ const COL = {
   traffic: "w-28 min-w-22 text-center @max-3xl:w-[23%] @max-3xl:min-w-0 @max-sm:w-[23%] overflow-hidden",
 }
 
+// The same without the traffic column. The narrow layouts are fixed and their
+// shares add up to the whole table, so its 23% is dealt out to the others here;
+// left alone it would stand empty at the right edge.
+const COL_UNMETERED: typeof COL = {
+  ...COL,
+  name: cn(COL.name, "@max-3xl:w-[27%] @max-sm:w-[30%]"),
+  location: cn(COL.location, "@max-3xl:w-[8%]"),
+  speed: cn(COL.speed, "@max-3xl:w-[20%] @max-sm:w-[22%]"),
+  bar: cn(COL.bar, "@max-3xl:w-[13%] @max-sm:w-[14%]"),
+}
+
 type SortField = "name" | "uptime" | "load" | "speed" | "cpu" | "mem" | "disk" | "traffic"
 type SortOrder = "asc" | "desc"
 
@@ -114,7 +125,8 @@ function sortNodes(nodes: Node[], field: SortField | null, order: SortOrder): No
  * strip under the row, and null when the site shows none.
  */
 function Row({ node, span, lines }: { node: Node; span: number; lines: string | null }) {
-  const { metrics: full, expiry } = useAccess()
+  const { metrics: full, traffic: metered, expiry } = useAccess()
+  const cols = full && !metered ? COL_UNMETERED : COL
   const [open, setOpen] = useState(false)
   const m = node.online ? node.metrics : null
   const traffic = monthUsage(node)
@@ -142,29 +154,29 @@ function Row({ node, span, lines }: { node: Node; span: number; lines: string | 
           strip && "border-b-0 [&:has(+tr:hover)]:bg-muted/40",
         )}
       >
-        <TableCell className={cn(COL.status, "text-center")}>
+        <TableCell className={cn(cols.status, "text-center")}>
           <div className="flex items-center justify-center">
             <Dot node={node} />
           </div>
         </TableCell>
-        <TableCell className={cn(COL.name, "text-left font-medium")} title={node.name}>
+        <TableCell className={cn(cols.name, "text-left font-medium")} title={node.name}>
           <div className="flex items-center gap-1.5 min-w-0">
             <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground/50 transition-transform duration-200", open && "rotate-90 text-foreground")} />
             <span className="truncate">{node.name}</span>
           </div>
         </TableCell>
-        <TableCell className={COL.location}><Flag code={node.country} /></TableCell>
+        <TableCell className={cols.location}><Flag code={node.country} /></TableCell>
         {full && <>
-        <TableCell className={COL.os}>
+        <TableCell className={cols.os}>
           <span className="inline-flex items-center justify-center gap-1.5">
             <OsIcon os={node.os} />
             <span className="truncate">{distro(node.os) || "—"}</span>
           </span>
         </TableCell>
-        <TableCell className={cn(COL.uptime, "tnum")}>{m ? duration(m.uptime) : "—"}</TableCell>
-        {expiry && <TableCell className={cn(COL.expiry, "tnum")}><Expiry node={node} /></TableCell>}
-        <TableCell className={cn(COL.load, "tnum")}>{m ? m.load[0].toFixed(2) : "—"}</TableCell>
-        <TableCell className={COL.speed}>
+        <TableCell className={cn(cols.uptime, "tnum")}>{m ? duration(m.uptime) : "—"}</TableCell>
+        {expiry && <TableCell className={cn(cols.expiry, "tnum")}><Expiry node={node} /></TableCell>}
+        <TableCell className={cn(cols.load, "tnum")}>{m ? m.load[0].toFixed(2) : "—"}</TableCell>
+        <TableCell className={cols.speed}>
           {m ? (
             <div className="inline-flex items-center justify-center text-xs @max-3xl:flex @max-3xl:flex-col @max-3xl:items-center @max-3xl:gap-0.5 @max-3xl:text-[9px] @max-3xl:leading-none">
               <span className="inline-flex items-center gap-0.5 leading-none">
@@ -184,18 +196,20 @@ function Row({ node, span, lines }: { node: Node; span: number; lines: string | 
             </span>
           )}
         </TableCell>
-        <TableCell className={COL.bar}><Bar pct={m ? m.cpu : null} /></TableCell>
-        <TableCell className={COL.bar}><Bar pct={m ? percent(m.mem_used, m.mem_total) : null} /></TableCell>
-        <TableCell className={COL.bar}><Bar pct={m ? percent(m.disk_used, m.disk_total) : null} /></TableCell>
-        <TableCell
-          className={COL.traffic}
-          title={`本期已用 ${node.traffic_limit > 0 ? `${pair(traffic, node.traffic_limit, base)}（${((traffic / node.traffic_limit) * 100).toFixed(1)}%）` : `${bytes(traffic, undefined, base)} · 无流量配额`}`}
-        >
-          <Bar
-            pct={node.traffic_limit > 0 ? percent(traffic, node.traffic_limit) : null}
-            label={`${compact(traffic, base)} / ${node.traffic_limit > 0 ? compact(node.traffic_limit, base) : FOREVER}`}
-          />
-        </TableCell>
+        <TableCell className={cols.bar}><Bar pct={m ? m.cpu : null} /></TableCell>
+        <TableCell className={cols.bar}><Bar pct={m ? percent(m.mem_used, m.mem_total) : null} /></TableCell>
+        <TableCell className={cols.bar}><Bar pct={m ? percent(m.disk_used, m.disk_total) : null} /></TableCell>
+        {metered && (
+          <TableCell
+            className={cols.traffic}
+            title={`本期已用 ${node.traffic_limit > 0 ? `${pair(traffic, node.traffic_limit, base)}（${((traffic / node.traffic_limit) * 100).toFixed(1)}%）` : `${bytes(traffic, undefined, base)} · 无流量配额`}`}
+          >
+            <Bar
+              pct={node.traffic_limit > 0 ? percent(traffic, node.traffic_limit) : null}
+              label={`${compact(traffic, base)} / ${node.traffic_limit > 0 ? compact(node.traffic_limit, base) : FOREVER}`}
+            />
+          </TableCell>
+        )}
         </>}
       </TableRow>
       {strip && (
@@ -218,6 +232,7 @@ function Row({ node, span, lines }: { node: Node; span: number; lines: string | 
 
 function SortableHead({
   col,
+  width,
   label,
   field,
   sortField,
@@ -225,6 +240,7 @@ function SortableHead({
   onSort,
 }: {
   col: keyof typeof COL
+  width: string
   label: ReactNode
   field?: SortField
   sortField: SortField | null
@@ -236,7 +252,7 @@ function SortableHead({
     <TableHead
       className={cn(
         "group h-9 px-2 text-center text-xs font-medium text-muted-foreground transition-colors @max-3xl:px-0.5 @max-3xl:text-[10px]",
-        COL[col],
+        width,
         col === "name" && "text-left",
         field && "cursor-pointer select-none hover:text-foreground",
       )}
@@ -262,14 +278,14 @@ function SortableHead({
 const BARE: (keyof typeof COL)[] = ["status", "name", "location"]
 
 export function ServerTable({ nodes, latency = null }: { nodes: Node[]; latency?: string | null }) {
-  const { metrics: full, expiry } = useAccess()
+  const { metrics: full, traffic: metered, expiry } = useAccess()
   const [query, setQuery] = useState("")
   const [picked, setSortField] = useState<SortField | null>(null)
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc")
   // An order picked while signed in is not kept for a visitor who cannot see
   // the column it is by: the rows would be arranged by a figure they are not
   // shown.
-  const sortField = full || picked === "name" ? picked : null
+  const sortField = picked === "name" || (full && (picked !== "traffic" || metered)) ? picked : null
   // Every node's strip, not only the rows a filter or a group leaves on
   // screen, so changing either finds the strips already there.
   const pinged = useMemo(() => nodes.filter(deployed).map((n) => n.id), [nodes])
@@ -332,7 +348,9 @@ export function ServerTable({ nodes, latency = null }: { nodes: Node[]; latency?
     ["bar", "硬盘", "disk"],
     ["traffic", "流量", "traffic"],
   ]
-  const heads = every.filter(([col]) => (full ? col !== "expiry" || expiry : BARE.includes(col)))
+  const heads = every.filter(([col]) => (full
+    ? (col !== "expiry" || expiry) && (col !== "traffic" || metered)
+    : BARE.includes(col)))
 
   return (
     <Card className="@container gap-0 overflow-hidden py-0">
@@ -386,7 +404,9 @@ export function ServerTable({ nodes, latency = null }: { nodes: Node[]; latency?
               </span>
             </span>
           </div>
+          </>}
 
+          {full && metered && <>
           <div
             className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1"
             title="所有节点本期的下载与上传之和"
@@ -482,6 +502,7 @@ export function ServerTable({ nodes, latency = null }: { nodes: Node[]; latency?
                 <SortableHead
                   key={i}
                   col={col}
+                  width={(full && !metered ? COL_UNMETERED : COL)[col]}
                   label={label}
                   field={field}
                   sortField={sortField}

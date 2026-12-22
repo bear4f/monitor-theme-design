@@ -4,7 +4,7 @@ import { fields } from "@/lib/config"
 
 /**
  * What the page draws for whoever is looking at it. A signed-in admin has all
- * three; an anonymous visitor has what the site's theme settings grant, which
+ * of it; an anonymous visitor has what the site's theme settings grant, which
  * by default is the round trips and the list.
  *
  * This decides what is drawn, not what is sent: `/api/nodes` answers an
@@ -18,18 +18,21 @@ export type Access = {
   charts: boolean
   /** The list's live columns and the totals above them. */
   metrics: boolean
+  /** How much each node has moved: the list's column and period and lifetime totals, and the overview's traffic card. */
+  traffic: boolean
   /** When a node's term ends, in the list's column and on the overview's last card. */
   expiry: boolean
   /** The bill page: what the nodes cost and when each is next paid for. */
   bill: boolean
 }
 
-const FULL: Access = { overview: true, charts: true, metrics: true, expiry: true, bill: true }
+const FULL: Access = { overview: true, charts: true, metrics: true, traffic: true, expiry: true, bill: true }
 
 const KEYS: Record<keyof Access, string> = {
   overview: "guest_overview",
   charts: "guest_charts",
   metrics: "guest_metrics",
+  traffic: "guest_traffic",
   expiry: "guest_expiry",
   bill: "guest_bill",
 }
@@ -46,6 +49,9 @@ export function resolveAccess(authed: boolean, config: Record<string, unknown> |
     overview: granted(KEYS.overview),
     charts: granted(KEYS.charts),
     metrics: granted(KEYS.metrics),
+    // Granted by default, so the default alone would draw it for a moment on a
+    // site that has turned it off: withheld until the settings have answered.
+    traffic: config !== null && granted(KEYS.traffic),
     expiry: granted(KEYS.expiry),
     bill: granted(KEYS.bill),
   }

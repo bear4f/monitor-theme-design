@@ -64,9 +64,9 @@ function PeriodMeter({ used, today, limit, title }: { used: number; today: numbe
   )
 }
 
-/** The four cards: the machine, what it is doing, what it has moved, and its term. */
+/** The cards: the machine, what it is doing, what it has moved where that is shown, and its term. */
 function Overview({ node }: { node: Node }) {
-  const { charts, expiry } = useAccess()
+  const { charts, traffic, expiry } = useAccess()
   const m = node.online ? node.metrics : null
   const away = node.last_seen ? Date.now() / 1000 - node.last_seen : 0
   const days = node.expires_in !== undefined ? node.expires_in : daysUntil(node.expires_at)
@@ -84,7 +84,7 @@ function Overview({ node }: { node: Node }) {
   ].filter(Boolean)
 
   return (
-    <div className="grid gap-3 @min-[30rem]:grid-cols-2 @6xl:grid-cols-4">
+    <div className={cn("grid gap-3 @min-[30rem]:grid-cols-2", traffic ? "@6xl:grid-cols-4" : "@6xl:grid-cols-3")}>
       <Block
         title="系统信息"
         aside={
@@ -134,24 +134,26 @@ function Overview({ node }: { node: Node }) {
         {m && <Line label="负载">{m.load.map((n) => n.toFixed(2)).join(" / ")}</Line>}
       </Block>
 
-      <Block
-        title="流量统计"
-        aside={
-          since && (
-            <span className="tnum text-[11px] text-muted-foreground">
-              {since}起
-            </span>
-          )
-        }
-      >
-        <Line label="本期">{limit > 0 ? usage(used, limit, base) : `${bytes(used, undefined, base)} / ${FOREVER}`}</Line>
-        {limit > 0 && (
-          <PeriodMeter used={used} today={today} limit={limit} title={`本期已用 ${pair(used, limit, base)}，其中今日 ${bytes(today, undefined, base)}`} />
-        )}
-        <Line label="今日">{flow(node.day_rx, node.day_tx)}</Line>
-        <Line label="累计">{flow(node.total_rx, node.total_tx)}</Line>
-        {metering.length > 0 && <Line label="计量">{metering.join(" · ")}</Line>}
-      </Block>
+      {traffic && (
+        <Block
+          title="流量统计"
+          aside={
+            since && (
+              <span className="tnum text-[11px] text-muted-foreground">
+                {since}起
+              </span>
+            )
+          }
+        >
+          <Line label="本期">{limit > 0 ? usage(used, limit, base) : `${bytes(used, undefined, base)} / ${FOREVER}`}</Line>
+          {limit > 0 && (
+            <PeriodMeter used={used} today={today} limit={limit} title={`本期已用 ${pair(used, limit, base)}，其中今日 ${bytes(today, undefined, base)}`} />
+          )}
+          <Line label="今日">{flow(node.day_rx, node.day_tx)}</Line>
+          <Line label="累计">{flow(node.total_rx, node.total_tx)}</Line>
+          {metering.length > 0 && <Line label="计量">{metering.join(" · ")}</Line>}
+        </Block>
+      )}
 
       <Block title="账期信息">
         <Line label="续费">

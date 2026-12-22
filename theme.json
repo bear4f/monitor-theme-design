@@ -2,7 +2,7 @@
   "name": "monitor-theme-design",
   "short": "Design",
   "description": "Fork 自 tom2almighty/monitor-theme-design，增加访客权限：未登录只能看网络延迟，系统概览与资源图表登录后可见。保留 tweakcn 配色、Zen Browser 噪点磨砂质感、深浅模式与实时换肤",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "author": "tom2almighty",
   "url": "https://github.com/bear4f/monitor-theme-design",
   "config": [
@@ -15,6 +15,7 @@
     { "key": "guest_overview", "type": "boolean", "label": "访客可查看「系统概览」", "default": false, "help": "关闭后，未登录的访客展开节点只能看到网络延迟；登录后台后不受限制" },
     { "key": "guest_charts", "type": "boolean", "label": "访客可查看资源历史图表", "default": false, "help": "监控页的 CPU / 内存 / 网络 / 硬盘图表；关闭后访客只能看延迟图" },
     { "key": "guest_metrics", "type": "boolean", "label": "访客可查看列表实时指标", "default": true, "help": "首页列表的系统、在线、到期、负载、网速、CPU、内存、硬盘、流量各列与顶部汇总；关闭后访客只剩状态、名称、位置" },
+    { "key": "guest_traffic", "type": "boolean", "label": "访客可查看流量", "default": true, "help": "首页列表的「流量」列与顶部的本月、累计流量，以及系统概览的「流量统计」；网速不受影响。列表部分还需要打开「列表实时指标」，流量统计还需要打开「系统概览」" },
     { "key": "guest_expiry", "type": "boolean", "label": "访客可查看到期时间", "default": false, "help": "首页列表的「到期」列，以及系统概览「账期信息」里的到期日与剩余天数" },
     { "key": "guest_bill", "type": "boolean", "label": "访客可查看账单", "default": false, "help": "导航里的「账单」页：费用合计、续费日历与每个节点的价格、到期时间；关闭后只有登录后台才看得到" },
     { "type": "title", "label": "账单" },
