@@ -24,31 +24,58 @@
       // back to asking itself for any that failed or is not here.
       ;(function () {
         var pre = (window.__preload = {})
-        var ask = function (url) {
-          var answer = fetch(url).then(function (res) {
+        var get = function (url) {
+          return fetch(url).then(function (res) {
             if (!res.ok) throw new Error(String(res.status))
             return res.json()
           })
+        }
+        var keep = function (url, answer) {
           // Marked handled: whoever takes it attaches its own handler later.
           answer.catch(function () {})
           return (pre[url] = answer)
         }
+        var ask = function (url) { return keep(url, get(url)) }
+        // The page's one queue for windows of history, the app's included
+        // (src/lib/gate.ts). The hub builds four at once for all its visitors
+        // and refuses a fifth, so a page holds three at most.
+        var running = 0
+        var waiting = []
+        var next = function () {
+          if (running < 3 && waiting.length) {
+            running++
+            waiting.shift()()
+          }
+        }
+        var gate = (window.__gate = function (run, first) {
+          return new Promise(function (resolve, reject) {
+            var done = function () { running--; next() }
+            waiting[first ? "unshift" : "push"](function () {
+              var answer = run()
+              answer.then(done, done)
+              answer.then(resolve, reject)
+            })
+            next()
+          })
+        })
         ask("/api/me")
         var nodes = ask("/api/nodes")
         var config = ask("/api/themes/%THEME_SHORT%/config").catch(function () { return {} })
         // The strip under each row of the list: an hour of pings per node, the
         // URL the one src/lib/glance.ts builds. Not asked for where the site
         // has turned the strips off. Twenty-four at most, from the top of the
-        // list: the hub answered seventeen at once without refusing any and
-        // thirty-four with one refused, and the app asks again for a refusal
-        // and queues whatever is past the limit.
+        // list; the app asks for the rest, and again for any refused.
         Promise.all([nodes, config]).then(function (got) {
-          if (got[1].row_latency === false) return
+          // The app is up already, as from a warm cache, and asks for its own.
+          if (window.__preloadOver || got[1].row_latency === false) return
           got[0].nodes
             .filter(function (n) { return n.cpu_cores > 0 || n.mem_total > 0 })
             .sort(function (a, b) { return a.sort - b.sort || a.id - b.id })
             .slice(0, 24)
-            .forEach(function (n) { ask("/api/nodes/" + n.id + "/metrics?hours=1&points=60&series=ping") })
+            .forEach(function (n) {
+              var url = "/api/nodes/" + n.id + "/metrics?hours=1&points=60&series=ping"
+              keep(url, gate(function () { return get(url) }))
+            })
         }).catch(function () {})
       })()
     </script>

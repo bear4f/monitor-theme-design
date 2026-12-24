@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react"
 
-import { api } from "@/lib/api"
+import { askWindow } from "@/lib/gate"
 import type { History } from "@/lib/history"
-import { preloaded } from "@/lib/preload"
+import { endPreload, preloaded } from "@/lib/preload"
 
 // The last hour of each probe's round trips, for the strip under a row on the
 // list. Apart from the chart's history in history.ts: that one is fetched at
@@ -20,30 +20,6 @@ export type Glance = {
   trend: (number | null)[]
   /** When each bucket of `trend` was, in epoch seconds, for the reader pointing at one. */
   times: number[]
-}
-
-// How many windows are asked for at once. The hub builds only a few at a time
-// and answers the next with a 503, but an hour of pings at sixty points is
-// quick work for it: measured against a hub of seventeen nodes, all seventeen
-// asked together came back inside a second, and of thirty-four together one
-// was refused. Ten keeps under that, fills such a list in two waves, and a
-// refusal is asked for once more.
-const LIMIT = 10
-const RETRY_MS = 600
-let running = 0
-const waiting: (() => void)[] = []
-
-function acquire(): Promise<void> {
-  if (running < LIMIT) {
-    running++
-    return Promise.resolve()
-  }
-  return new Promise((resolve) => waiting.push(() => { running++; resolve() }))
-}
-
-function release() {
-  running--
-  waiting.shift()?.()
 }
 
 function summarise(data: History): Glance[] {
@@ -67,8 +43,6 @@ function summarise(data: History): Glance[] {
 // The same URL, to the character, that index.html asks for ahead of the
 // bundle: it is the key the early answer is found under.
 const path = (id: number) => `/nodes/${id}/metrics?hours=1&points=60&series=ping`
-const ask = (id: number) => api<History>(path(id))
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // As long as a probe's own interval: asked again sooner, the hour would come
 // back the same. Held as the promise, as history.ts holds its windows, so the
@@ -79,9 +53,9 @@ const inflight = new Map<number, { at: number; promise: Promise<Glance[]> }>()
 function fetchGlance(id: number): Promise<Glance[]> {
   const hit = inflight.get(id)
   if (hit && Date.now() - hit.at < TTL) return hit.promise
-  const queued = () => acquire().then(() => ask(id).catch(() => pause(RETRY_MS).then(() => ask(id))).finally(release))
-  // One index.html already asked for is not queued behind the others: it is
-  // in flight, and most likely answered. If it failed it takes its turn.
+  const queued = () => askWindow<History>(path(id))
+  // One index.html already asked for is not queued a second time: it is in the
+  // same queue, and most likely answered. If it failed it takes its turn anew.
   const early = preloaded<History>(`/api${path(id)}`)
   const promise = (early ? early.catch(queued) : queued()).then(summarise)
   inflight.set(id, { at: Date.now(), promise })
@@ -216,6 +190,7 @@ export function rememberLines(lines: string | null) {
  * Nothing is asked on a first visit or where the site shows no strips.
  */
 export function primeGlances() {
+  endPreload()
   if (recallLines() === null || shown.size === 0) return
   if (document.visibilityState === "visible") refresh([...shown.keys()])
 }

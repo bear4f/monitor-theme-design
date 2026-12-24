@@ -1,4 +1,4 @@
-import { api } from "@/lib/api"
+import { askWindow } from "@/lib/gate"
 import { readPref } from "@/lib/prefs"
 
 // The history a chart draws, and the one place it is fetched from. In the main
@@ -104,10 +104,9 @@ export function fetchHistory(id: number, hours: number, series: Series): Promise
   const key = `${id}/${hours}/${series}`
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < TTL) return hit.promise
-  const promise = api<History>(`/nodes/${id}/metrics?hours=${hours}&points=${points()}&series=${series}`)
+  const promise = askWindow<History>(`/nodes/${id}/metrics?hours=${hours}&points=${points()}&series=${series}`, true)
   cache.set(key, { at: Date.now(), promise })
-  // A refusal is not kept: the hub answers a fifth concurrent window with a 503,
-  // and the retry must reach it.
+  // A refusal is not kept: the reader's retry must reach the hub.
   promise.catch(() => {
     if (cache.get(key)?.promise === promise) cache.delete(key)
   })
